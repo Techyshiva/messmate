@@ -1,0 +1,15 @@
+# Core
+Django==6.0.5
+asgiref==3.11.1
+sqlparse==0.5.5
+tzdata==2026.2
+
+# PostgreSQL
+psycopg[binary]==3.2.9
+dj-database-url==2.3.0
+
+# Production server
+gunicorn==23.0.0
+
+# Static files (serve without nginx/S3)
+whitenoise==6.9.0

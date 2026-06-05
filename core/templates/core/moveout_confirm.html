@@ -1,0 +1,158 @@
+{% extends 'core/base.html' %}
+{% load core_filters %}
+
+{% block title %}Move-Out — {{ student.name }}{% endblock %}
+
+{% block back_nav %}
+  {% if not done %}
+  <a href="{% url 'student_detail' student.pk %}" class="mm-back-btn mb-2" id="btn-back-moveout">
+    <i class="fas fa-arrow-left"></i> {{ student.name }}
+  </a>
+  {% endif %}
+{% endblock %}
+
+{% block breadcrumb %}
+  <nav aria-label="breadcrumb">
+    <ol class="mm-breadcrumb">
+      <li><a href="{% url 'dashboard' %}">Dashboard</a></li>
+      <li class="bc-sep">›</li>
+      {% if not done %}<li><a href="{% url 'student_detail' student.pk %}">{{ student.name }}</a></li>
+      <li class="bc-sep">›</li>{% endif %}
+      <li class="bc-current">Move-Out Settlement</li>
+    </ol>
+  </nav>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7 col-lg-6">
+
+    {% if done %}
+    <!-- ============ SETTLEMENT COMPLETE ============ -->
+    <div class="mm-card">
+      <div class="card-header"
+           style="background: linear-gradient(135deg,
+           {% if result.status == 'dues' %}#ef4444,#dc2626
+           {% elif result.status == 'refund' %}#22c55e,#16a34a
+           {% else %}#6366f1,#4338ca{% endif %});">
+        <h2 style="font-size:1.8rem;">
+          {% if result.status == 'dues' %}<i class="fas fa-triangle-exclamation me-2"></i> Final Dues Pending
+          {% elif result.status == 'refund' %}<i class="fas fa-money-bill-wave me-2"></i> Refund Required
+          {% else %}<i class="fas fa-circle-check me-2"></i> Account Settled!
+          {% endif %}
+        </h2>
+      </div>
+      <div class="card-body text-center p-4">
+        <div class="mb-4">
+          <div style="font-size:5.6rem; font-weight:800;"
+               class="{% if result.status == 'dues' %}balance-due{% elif result.status == 'refund' %}balance-credit{% else %}balance-zero{% endif %}">
+            ₹{{ result.amount|floatformat:2 }}
+          </div>
+          <div class="mt-2">
+            {% if result.status == 'dues' %}
+              <span class="badge bg-danger" style="font-size:1.4rem; padding:.6rem 1.2rem;">Collect from Student</span>
+            {% elif result.status == 'refund' %}
+              <span class="badge bg-success" style="font-size:1.4rem; padding:.6rem 1.2rem;">Refund to Student</span>
+            {% else %}
+              <span class="badge bg-secondary" style="font-size:1.4rem; padding:.6rem 1.2rem;">Fully Settled</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Settlement Breakdown -->
+        <div class="text-start p-3" style="background:#f8fafc; border-radius:.8rem; border:1px solid var(--mm-border);">
+          <div class="invoice-line-item">
+            <span>Previous Balance</span>
+            <strong>₹{{ result.balance_before|floatformat:2 }}</strong>
+          </div>
+          <div class="invoice-line-item">
+            <span>Advance Deposit Applied</span>
+            <strong class="balance-credit">- ₹{{ result.deposit_applied|floatformat:2 }}</strong>
+          </div>
+          <div class="invoice-line-item" style="border-top:2px solid var(--mm-border); padding-top:1rem; margin-top:.5rem;">
+            <span style="font-weight:700;">Final Balance</span>
+            <strong class="{% if result.final_balance > 0 %}balance-due{% elif result.final_balance < 0 %}balance-credit{% else %}balance-zero{% endif %}">
+              ₹{{ result.final_balance|floatformat:2 }}
+            </strong>
+          </div>
+        </div>
+
+        <p class="text-muted mt-3" style="font-size:1.3rem;">{{ result.message }}</p>
+        <p class="badge bg-danger" style="font-size:1.3rem;">{{ student.name }} has been marked as Moved Out.</p>
+
+        <a href="{% url 'dashboard' %}" class="btn btn-primary mt-2" id="btn-moveout-done">
+          <i class="fas fa-gauge-high me-1"></i> Back to Dashboard
+        </a>
+      </div>
+    </div>
+
+    {% else %}
+    <!-- ============ PREVIEW / CONFIRM ============ -->
+    <div class="mm-card">
+      <div class="card-header">
+        <h2 style="font-size:1.8rem;">
+          <i class="fas fa-right-from-bracket me-2"></i> Move-Out Settlement — {{ student.name }}
+        </h2>
+      </div>
+      <div class="card-body">
+        <div class="alert alert-danger" style="font-size:1.4rem;">
+          <i class="fas fa-triangle-exclamation me-1"></i>
+          <strong>Warning:</strong> This action will finalize the student's account and mark them as Moved Out.
+          This cannot be undone easily.
+        </div>
+
+        <!-- Settlement Preview -->
+        <h4 style="font-size:1.6rem; font-weight:700; margin-bottom:1.2rem;">Settlement Preview</h4>
+        <div class="p-3 mb-4" style="background:#f8fafc; border-radius:.8rem; border:1px solid var(--mm-border);">
+          <div class="invoice-line-item">
+            <span>Current Running Balance</span>
+            <strong class="{% if preview.balance_before > 0 %}balance-due{% elif preview.balance_before < 0 %}balance-credit{% else %}balance-zero{% endif %}">
+              ₹{{ preview.balance_before|floatformat:2 }}
+            </strong>
+          </div>
+          <div class="invoice-line-item">
+            <span>Advance Deposit (will be applied)</span>
+            <strong class="balance-credit">- ₹{{ preview.deposit|floatformat:2 }}</strong>
+          </div>
+          <div class="invoice-line-item" style="border-top:2px solid var(--mm-border); padding-top:1rem; margin-top:.5rem;">
+            <span style="font-weight:700; font-size:1.5rem;">Final Amount</span>
+            <strong style="font-size:2rem;"
+                    class="{% if preview.final_balance > 0 %}balance-due{% elif preview.final_balance < 0 %}balance-credit{% else %}balance-zero{% endif %}">
+              ₹{{ preview.final_balance|floatformat:2 }}
+            </strong>
+          </div>
+        </div>
+
+        <div class="alert"
+             style="font-size:1.4rem;
+             {% if preview.final_balance > 0 %}background:rgba(239,68,68,.08); border:1px solid rgba(239,68,68,.2);
+             {% elif preview.final_balance < 0 %}background:rgba(34,197,94,.08); border:1px solid rgba(34,197,94,.2);
+             {% else %}background:rgba(99,102,241,.08); border:1px solid rgba(99,102,241,.2);{% endif %}">
+          {% if preview.final_balance > 0 %}
+            <i class="fas fa-hand-holding-dollar me-1" style="color:#ef4444;"></i>
+            <strong style="color:#ef4444;">Collect ₹{{ preview.final_balance|floatformat:2 }}</strong> from {{ student.name }} before releasing.
+          {% elif preview.final_balance < 0 %}
+            <i class="fas fa-money-bill-wave me-1" style="color:#22c55e;"></i>
+            <strong style="color:#22c55e;">Refund ₹{{ preview.final_balance|abs_value|floatformat:2 }}</strong> to {{ student.name }}.
+          {% else %}
+            <i class="fas fa-circle-check me-1" style="color:#6366f1;"></i>
+            Account will be <strong>fully settled</strong>.
+          {% endif %}
+        </div>
+
+        <form method="post" id="moveout-form">
+          {% csrf_token %}
+          <div class="d-flex gap-2 flex-wrap">
+            <button type="submit" class="btn btn-danger" id="btn-confirm-moveout">
+              <i class="fas fa-right-from-bracket me-1"></i> Confirm Move-Out
+            </button>
+            <a href="{% url 'student_detail' student.pk %}" class="btn btn-outline-secondary" id="btn-cancel-moveout">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}

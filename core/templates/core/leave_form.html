@@ -1,0 +1,90 @@
+{% extends 'core/base.html' %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block back_nav %}
+  <a href="{% url 'student_detail' student.pk %}" class="mm-back-btn mb-2" id="btn-back-leave">
+    <i class="fas fa-arrow-left"></i> {{ student.name }}
+  </a>
+{% endblock %}
+
+{% block breadcrumb %}
+  <nav aria-label="breadcrumb">
+    <ol class="mm-breadcrumb">
+      <li><a href="{% url 'dashboard' %}">Dashboard</a></li>
+      <li class="bc-sep">›</li>
+      <li><a href="{% url 'student_detail' student.pk %}">{{ student.name }}</a></li>
+      <li class="bc-sep">›</li>
+      <li class="bc-current">Log Leave</li>
+    </ol>
+  </nav>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7 col-lg-5">
+    <div class="mm-card">
+      <div class="card-header">
+        <h2 style="font-size:1.8rem;">
+          <i class="fas fa-plane-departure me-2"></i>{{ page_title }}
+        </h2>
+      </div>
+      <div class="card-body">
+        <!-- Student Info -->
+        <div class="d-flex align-items-center gap-3 mb-3 p-3"
+             style="background:#f8fafc; border-radius:.8rem; border:1px solid var(--mm-border);">
+          <i class="fas fa-user-circle" style="font-size:3.2rem; color:#6366f1;"></i>
+          <div>
+            <div style="font-size:1.6rem; font-weight:700;">{{ student.name }}</div>
+            <div class="text-muted" style="font-size:1.3rem;">
+              Room {{ student.room_number }} &bull; {{ student.get_subscription_type_display }}
+            </div>
+          </div>
+        </div>
+
+        <!-- Dynamic leave threshold info -->
+        <div class="alert alert-info alert-sm" style="font-size:1.3rem; border-radius:.8rem;">
+          <i class="fas fa-circle-info me-1"></i>
+          <strong>{{ min_leave_days }}-Day Rule:</strong> Leave credits are only applied for absences ≥ {{ min_leave_days }} continuous days.
+          Cross-month leaves get credit in the next bill after student returns.
+        </div>
+
+        <form method="post" id="leave-form">
+          {% csrf_token %}
+
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.start_date.id_for_label }}">Leave Start Date *</label>
+            {{ form.start_date }}
+            {% if form.start_date.errors %}
+              <div class="text-danger mt-1" style="font-size:1.2rem;">{{ form.start_date.errors }}</div>
+            {% endif %}
+          </div>
+
+          <div class="mb-4">
+            <label class="form-label" for="{{ form.end_date.id_for_label }}">Leave End Date</label>
+            {{ form.end_date }}
+            <div class="text-muted mt-1" style="font-size:1.2rem;">
+              <i class="fas fa-info-circle"></i> Leave blank if student hasn't returned yet.
+            </div>
+            {% if form.end_date.errors %}
+              <div class="text-danger mt-1" style="font-size:1.2rem;">{{ form.end_date.errors }}</div>
+            {% endif %}
+            {% if form.non_field_errors %}
+              <div class="text-danger mt-1" style="font-size:1.2rem;">{{ form.non_field_errors }}</div>
+            {% endif %}
+          </div>
+
+          <div class="d-flex gap-2 flex-wrap">
+            <button type="submit" class="btn btn-warning text-dark" id="btn-log-leave">
+              <i class="fas fa-calendar-plus me-1"></i> Log Leave
+            </button>
+            <a href="{% url 'student_detail' student.pk %}" class="btn btn-outline-secondary" id="btn-cancel-leave">
+              Cancel
+            </a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

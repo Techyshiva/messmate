@@ -1,0 +1,117 @@
+{% extends 'core/base.html' %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block back_nav %}
+  <a href="{% if student %}{% url 'student_detail' student.pk %}{% else %}{% url 'dashboard' %}{% endif %}" class="mm-back-btn mb-2" id="btn-back-form">
+    <i class="fas fa-arrow-left"></i> {% if student %}{{ student.name }}{% else %}Dashboard{% endif %}
+  </a>
+{% endblock %}
+
+{% block breadcrumb %}
+  <nav aria-label="breadcrumb">
+    <ol class="mm-breadcrumb">
+      <li><a href="{% url 'dashboard' %}">Dashboard</a></li>
+      {% if student %}
+        <li class="bc-sep">›</li>
+        <li><a href="{% url 'student_detail' student.pk %}">{{ student.name }}</a></li>
+      {% endif %}
+      <li class="bc-sep">›</li>
+      <li class="bc-current">{{ page_title }}</li>
+    </ol>
+  </nav>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <div class="mm-card">
+      <div class="card-header">
+        <h2 style="font-size:1.8rem;">
+          <i class="fas fa-user-plus me-2"></i>{{ page_title }}
+        </h2>
+      </div>
+      <div class="card-body">
+        {% if student %}
+        <!-- Show current balance when editing -->
+        <div class="alert" style="background:rgba(99,102,241,.08); border:1px solid rgba(99,102,241,.2); border-radius:.8rem; font-size:1.4rem; margin-bottom:2rem;">
+          <i class="fas fa-info-circle me-1" style="color:#6366f1;"></i>
+          Current Running Balance: <strong>₹{{ student.running_balance }}</strong>
+          <br><small class="text-muted">Balance is managed automatically. Edit charges above carefully.</small>
+        </div>
+        {% endif %}
+
+        <form method="post" id="student-form">
+          {% csrf_token %}
+
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label" for="{{ form.name.id_for_label }}">Full Name *</label>
+              {{ form.name }}
+              {% if form.name.errors %}
+                <div class="text-danger mt-1" style="font-size:1.2rem;">{{ form.name.errors }}</div>
+              {% endif %}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label" for="{{ form.phone.id_for_label }}">Phone Number</label>
+              {{ form.phone }}
+              {% if form.phone.errors %}
+                <div class="text-danger mt-1" style="font-size:1.2rem;">{{ form.phone.errors }}</div>
+              {% endif %}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label" for="{{ form.room_number.id_for_label }}">Room Number *</label>
+              {{ form.room_number }}
+              {% if form.room_number.errors %}
+                <div class="text-danger mt-1" style="font-size:1.2rem;">{{ form.room_number.errors }}</div>
+              {% endif %}
+            </div>
+
+            <div class="col-12">
+              <label class="form-label" for="{{ form.subscription_type.id_for_label }}">Subscription Type *</label>
+              {{ form.subscription_type }}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label" for="{{ form.base_room_rent.id_for_label }}">Base Room Rent (₹/month) *</label>
+              {{ form.base_room_rent }}
+              {% if form.base_room_rent.errors %}
+                <div class="text-danger mt-1" style="font-size:1.2rem;">{{ form.base_room_rent.errors }}</div>
+              {% endif %}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label" for="{{ form.advance_deposit.id_for_label }}">Advance Deposit (₹)
+                <span class="text-muted fw-normal" style="font-size:1.1rem;">(Security)</span>
+              </label>
+              {{ form.advance_deposit }}
+              {% if form.advance_deposit.errors %}
+                <div class="text-danger mt-1" style="font-size:1.2rem;">{{ form.advance_deposit.errors }}</div>
+              {% endif %}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label" for="{{ form.joined_date.id_for_label }}">Joining Date *</label>
+              {{ form.joined_date }}
+            </div>
+          </div>
+
+          <hr class="section-divider">
+
+          <div class="d-flex gap-2 flex-wrap">
+            <button type="submit" class="btn btn-primary" id="btn-submit-student">
+              <i class="fas fa-save me-1"></i> {{ submit_label }}
+            </button>
+            <a href="{% if student %}{% url 'student_detail' student.pk %}{% else %}{% url 'dashboard' %}{% endif %}"
+               class="btn btn-outline-secondary" id="btn-cancel">
+              Cancel
+            </a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

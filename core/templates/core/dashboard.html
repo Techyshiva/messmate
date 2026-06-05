@@ -1,0 +1,301 @@
+{% extends 'core/base.html' %}
+{% load core_filters %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block page_actions %}
+  <a href="{% url 'student_create' %}" class="btn btn-primary" id="btn-add-student">
+    <i class="fas fa-user-plus me-1"></i> Add Student
+  </a>
+{% endblock %}
+
+{% block content %}
+
+<!-- =====================================================
+     SYSTEM TIME BAR — live client clock for leave action clarity
+     ===================================================== -->
+<div class="mm-system-time-bar mb-3" id="system-time-bar" aria-live="polite" aria-atomic="true">
+  <i class="fas fa-clock me-2"></i>
+  <span class="system-time-label">System Time:</span>
+  <strong id="liveClock" class="ms-1">—</strong>
+  <span class="system-time-hint ms-2">
+    — date used when logging Leave/Return actions
+  </span>
+</div>
+
+<!-- =====================================================
+     METRIC CARDS ROW
+     ===================================================== -->
+
+<div class="row g-3 mb-4">
+
+  <!-- Total Dues -->
+  <div class="col-6 col-lg-3">
+    <div class="mm-metric-card">
+      <div class="d-flex align-items-center gap-3 mb-2">
+        <div class="metric-icon" style="background:rgba(239,68,68,.12);">
+          <i class="fas fa-circle-exclamation" style="color:#ef4444;"></i>
+        </div>
+      </div>
+      <div class="metric-value" style="color:#ef4444;">₹{{ total_dues|floatformat:0 }}</div>
+      <div class="metric-label">Total Uncollected Dues</div>
+    </div>
+  </div>
+
+  <!-- Total Credits -->
+  <div class="col-6 col-lg-3">
+    <div class="mm-metric-card">
+      <div class="d-flex align-items-center gap-3 mb-2">
+        <div class="metric-icon" style="background:rgba(34,197,94,.12);">
+          <i class="fas fa-circle-check" style="color:#22c55e;"></i>
+        </div>
+      </div>
+      <div class="metric-value" style="color:#22c55e;">₹{{ total_credits|floatformat:0 }}</div>
+      <div class="metric-label">Credit / Overpaid</div>
+    </div>
+  </div>
+
+  <!-- Active Students -->
+  <div class="col-6 col-lg-3">
+    <div class="mm-metric-card">
+      <div class="d-flex align-items-center gap-3 mb-2">
+        <div class="metric-icon" style="background:rgba(99,102,241,.12);">
+          <i class="fas fa-users" style="color:#6366f1;"></i>
+        </div>
+      </div>
+      <div class="metric-value" style="color:#6366f1;">{{ active_count }}</div>
+      <div class="metric-label">Active Residents</div>
+    </div>
+  </div>
+
+  <!-- On Leave -->
+  <div class="col-6 col-lg-3">
+    <div class="mm-metric-card">
+      <div class="d-flex align-items-center gap-3 mb-2">
+        <div class="metric-icon" style="background:rgba(245,158,11,.12);">
+          <i class="fas fa-plane-departure" style="color:#f59e0b;"></i>
+        </div>
+      </div>
+      <div class="metric-value" style="color:#f59e0b;">{{ on_leave_count }}</div>
+      <div class="metric-label">Currently On Leave</div>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================
+     SECTION HEADER
+     ===================================================== -->
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h2 style="font-size:1.8rem; font-weight:700; margin:0;">
+    <i class="fas fa-list-ul me-2" style="color:#6366f1;"></i> Active Residents
+  </h2>
+  <a href="{% url 'generate_bills' %}" class="btn btn-sm btn-outline-primary no-print" id="btn-generate-bills">
+    <i class="fas fa-file-invoice-dollar me-1"></i> Generate Bills
+  </a>
+</div>
+
+{% if active_students %}
+
+  <!-- =====================================================
+       MOBILE VIEW: Student Cards (hidden on ≥md)
+       ===================================================== -->
+  <div class="d-md-none">
+    <div class="d-flex flex-column gap-3">
+      {% for student in active_students %}
+      <div class="mm-student-card" id="student-card-{{ student.pk }}">
+        <!-- Card Header: Room + Name -->
+        <div class="d-flex align-items-start justify-content-between mb-2">
+          <div class="d-flex align-items-center gap-2">
+            <span class="student-room-badge">Rm {{ student.room_number }}</span>
+            {% if student.has_active_leave %}
+              <span class="leave-indicator" id="leave-badge-{{ student.pk }}">
+                <i class="fas fa-plane-departure" style="font-size:1rem;"></i> On Leave
+              </span>
+            {% else %}
+              <span class="leave-indicator" id="leave-badge-{{ student.pk }}" style="display:none;">
+                <i class="fas fa-plane-departure" style="font-size:1rem;"></i> On Leave
+              </span>
+            {% endif %}
+          </div>
+          <a href="{% url 'student_detail' student.pk %}" class="text-muted" style="font-size:1.8rem;">
+            <i class="fas fa-chevron-right"></i>
+          </a>
+        </div>
+
+        <!-- Name & Subscription -->
+        <h3 class="student-name mb-1">{{ student.name }}</h3>
+        <div class="student-meta mb-3">
+          <span class="sub-badge
+            {% if student.subscription_type == 'BOTH' %}bg-primary bg-opacity-10 text-primary
+            {% elif student.subscription_type == 'ROOM' %}bg-secondary bg-opacity-10 text-secondary
+            {% else %}bg-info bg-opacity-10 text-info{% endif %}">
+            {{ student.get_subscription_type_display }}
+          </span>
+          {% if student.phone %}
+            <span class="ms-2"><i class="fas fa-phone" style="font-size:1rem;"></i> {{ student.phone }}</span>
+          {% endif %}
+        </div>
+
+        <!-- Balance -->
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <div>
+            <div class="student-meta">Running Balance</div>
+            <div class="balance-amount
+              {% if student.running_balance > 0 %}balance-due
+              {% elif student.running_balance < 0 %}balance-credit
+              {% else %}balance-zero{% endif %}">
+              {% if student.running_balance < 0 %}
+                ₹{{ student.running_balance|abs_value|floatformat:2 }}
+                <small class="fw-normal" style="font-size:1.2rem;">Credit</small>
+              {% elif student.running_balance > 0 %}
+                ₹{{ student.running_balance|floatformat:2 }}
+                <small class="fw-normal" style="font-size:1.2rem;">Due</small>
+              {% else %}
+                <span class="balance-zero">₹0 Settled</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="action-buttons">
+          <!-- Unified leave toggle — one button, two states -->
+          <button
+            id="btn-leave-toggle-{{ student.pk }}"
+            class="btn btn-sm btn-leave-toggle {% if student.has_active_leave %}btn-leave-active{% endif %}"
+            onclick="toggleLeave({{ student.pk }}, this)"
+            data-on-leave="{% if student.has_active_leave %}true{% else %}false{% endif %}"
+            title="{% if student.has_active_leave %}On leave — click to mark Returned{% else %}Click to mark as Left Today{% endif %}"
+            aria-label="Toggle leave for {{ student.name }}">
+            {% if student.has_active_leave %}
+              <i class="fas fa-plane-departure me-1"></i><span class="leave-btn-label">On Leave</span>
+            {% else %}
+              <i class="fas fa-plane me-1"></i><span class="leave-btn-label">Mark Leave</span>
+            {% endif %}
+          </button>
+
+          <a href="{% url 'transaction_create' student.pk %}" class="btn btn-sm btn-outline-success" id="btn-pay-mobile-{{ student.pk }}">
+            <i class="fas fa-indian-rupee-sign me-1"></i> Pay
+          </a>
+          <a href="{% url 'leave_create' student.pk %}" class="btn btn-sm btn-outline-secondary" id="btn-leave-mobile-{{ student.pk }}">
+            <i class="fas fa-calendar-minus me-1"></i> Leave
+          </a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div><!-- /.d-md-none -->
+
+
+  <!-- =====================================================
+       DESKTOP VIEW: Table (hidden on <md)
+       ===================================================== -->
+  <div class="d-none d-md-block">
+    <div class="mm-table-wrap">
+      <table class="table mm-table table-hover" id="students-table">
+        <thead>
+          <tr>
+            <th>Room</th>
+            <th>Name</th>
+            <th>Phone</th>
+            <th>Subscription</th>
+            <th>Rent</th>
+            <th>Running Balance</th>
+            <th>Status</th>
+            <th class="text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for student in active_students %}
+          <tr id="student-row-{{ student.pk }}">
+            <td><strong>{{ student.room_number }}</strong></td>
+            <td>
+              <a href="{% url 'student_detail' student.pk %}" class="text-decoration-none fw-600" style="color:var(--mm-text-main);font-weight:600;">
+                {{ student.name }}
+              </a>
+            </td>
+            <td>{{ student.phone|default:"—" }}</td>
+            <td>
+              <span class="badge sub-badge
+                {% if student.subscription_type == 'BOTH' %}bg-primary
+                {% elif student.subscription_type == 'ROOM' %}bg-secondary
+                {% else %}bg-info{% endif %}">
+                {{ student.get_subscription_type_display }}
+              </span>
+            </td>
+            <td>₹{{ student.base_room_rent|floatformat:0 }}</td>
+            <td>
+              <span class="{% if student.running_balance > 0 %}balance-due{% elif student.running_balance < 0 %}balance-credit{% else %}balance-zero{% endif %}">
+                {% if student.running_balance < 0 %}
+                  ₹{{ student.running_balance|abs_value|floatformat:2 }} Cr
+                {% else %}
+                  ₹{{ student.running_balance|floatformat:2 }}
+                {% endif %}
+              </span>
+            </td>
+            <td>
+              {% if student.has_active_leave %}
+                <span class="leave-indicator" id="leave-badge-{{ student.pk }}">
+                  <i class="fas fa-plane-departure" style="font-size:1rem;"></i> On Leave
+                </span>
+              {% else %}
+                <span class="badge bg-success bg-opacity-10 text-success" style="font-size:1.1rem;">Present</span>
+                <span class="leave-indicator d-none" id="leave-badge-{{ student.pk }}">
+                  <i class="fas fa-plane-departure" style="font-size:1rem;"></i> On Leave
+                </span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="d-flex gap-1 justify-content-center flex-wrap">
+                <!-- Unified leave toggle (desktop — icon only, label hidden via CSS) -->
+                <button
+                  id="btn-leave-toggle-{{ student.pk }}"
+                  class="btn btn-sm btn-leave-toggle {% if student.has_active_leave %}btn-leave-active{% endif %}"
+                  onclick="toggleLeave({{ student.pk }}, this)"
+                  data-on-leave="{% if student.has_active_leave %}true{% else %}false{% endif %}"
+                  title="{% if student.has_active_leave %}On leave — click to mark Returned{% else %}Click to mark as Left Today{% endif %}">
+                  {% if student.has_active_leave %}
+                    <i class="fas fa-plane-departure"></i>
+                  {% else %}
+                    <i class="fas fa-plane"></i>
+                  {% endif %}
+                </button>
+
+                <!-- Pay -->
+                <a href="{% url 'transaction_create' student.pk %}" class="btn btn-sm btn-outline-success" title="Record Payment" id="btn-pay-{{ student.pk }}">
+                  <i class="fas fa-indian-rupee-sign"></i>
+                </a>
+
+                <!-- Detail -->
+                <a href="{% url 'student_detail' student.pk %}" class="btn btn-sm btn-outline-primary" title="View Details" id="btn-detail-{{ student.pk }}">
+                  <i class="fas fa-eye"></i>
+                </a>
+
+                <!-- Edit -->
+                <a href="{% url 'student_edit' student.pk %}" class="btn btn-sm btn-outline-secondary" title="Edit Student" id="btn-edit-{{ student.pk }}">
+                  <i class="fas fa-pen"></i>
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div><!-- /.mm-table-wrap -->
+  </div><!-- /.d-none.d-md-block -->
+
+{% else %}
+  <!-- Empty State -->
+  <div class="mm-card">
+    <div class="card-body empty-state">
+      <div class="empty-icon">🏠</div>
+      <h3 style="font-size:2rem; font-weight:700;">No Active Residents</h3>
+      <p class="text-muted mb-4">Add your first student to get started.</p>
+      <a href="{% url 'student_create' %}" class="btn btn-primary btn-lg" id="btn-add-first-student">
+        <i class="fas fa-user-plus me-2"></i> Add First Student
+      </a>
+    </div>
+  </div>
+{% endif %}
+
+{% endblock %}

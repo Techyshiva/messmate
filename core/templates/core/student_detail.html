@@ -1,0 +1,319 @@
+{% extends 'core/base.html' %}
+{% load core_filters %}
+
+{% block title %}{{ student.name }}{% endblock %}
+
+{% block back_nav %}
+  <a href="{% url 'dashboard' %}" class="mm-back-btn mb-2" id="btn-back-dashboard">
+    <i class="fas fa-arrow-left"></i> Dashboard
+  </a>
+{% endblock %}
+
+{% block breadcrumb %}
+  <nav aria-label="breadcrumb">
+    <ol class="mm-breadcrumb">
+      <li><a href="{% url 'dashboard' %}">Dashboard</a></li>
+      <li class="bc-sep">›</li>
+      <li class="bc-current">{{ student.name }}</li>
+    </ol>
+  </nav>
+{% endblock %}
+
+{% block page_actions %}
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{% url 'transaction_create' student.pk %}" class="btn btn-success btn-sm" id="btn-record-payment">
+      <i class="fas fa-indian-rupee-sign me-1"></i> Record Payment
+    </a>
+    <a href="{% url 'leave_create' student.pk %}" class="btn btn-warning btn-sm text-dark" id="btn-log-leave">
+      <i class="fas fa-calendar-minus me-1"></i> Log Leave
+    </a>
+    <a href="{% url 'student_edit' student.pk %}" class="btn btn-outline-secondary btn-sm" id="btn-edit-student">
+      <i class="fas fa-pen me-1"></i> Edit
+    </a>
+    {% if student.is_active %}
+    <a href="{% url 'moveout' student.pk %}" class="btn btn-danger btn-sm" id="btn-moveout">
+      <i class="fas fa-right-from-bracket me-1"></i> Move Out
+    </a>
+    {% endif %}
+  </div>
+{% endblock %}
+
+{% block content %}
+
+<!-- =====================================================
+     STUDENT SUMMARY CARD
+     ===================================================== -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="mm-card h-100">
+      <div class="card-header">
+        <div class="d-flex align-items-center justify-content-between">
+          <h2 style="font-size:2rem;">
+            <i class="fas fa-user-circle me-2"></i>{{ student.name }}
+          </h2>
+          {% if not student.is_active %}
+            <span class="badge bg-danger">Moved Out</span>
+          {% elif student.has_active_leave %}
+            <span class="badge bg-warning text-dark">On Leave</span>
+          {% else %}
+            <span class="badge bg-success">Active</span>
+          {% endif %}
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-6 col-md-3">
+            <div class="student-meta">Room</div>
+            <div style="font-size:1.8rem; font-weight:700;">{{ student.room_number }}</div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="student-meta">Subscription</div>
+            <div style="font-size:1.5rem; font-weight:600;">{{ student.get_subscription_type_display }}</div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="student-meta">Room Rent</div>
+            <div style="font-size:1.5rem; font-weight:600;">₹{{ student.base_room_rent|floatformat:0 }}/mo</div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="student-meta">Joined</div>
+            <div style="font-size:1.5rem; font-weight:600;">{{ student.joined_date|date:"d M Y" }}</div>
+          </div>
+          {% if student.phone %}
+          <div class="col-6 col-md-3">
+            <div class="student-meta">Phone</div>
+            <div style="font-size:1.5rem; font-weight:600;">
+              <a href="tel:{{ student.phone }}" class="text-decoration-none">{{ student.phone }}</a>
+            </div>
+          </div>
+          {% endif %}
+          <div class="col-6 col-md-3">
+            <div class="student-meta">Advance Deposit</div>
+            <div style="font-size:1.5rem; font-weight:600;">₹{{ student.advance_deposit|floatformat:2 }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Balance Card -->
+  <div class="col-lg-4">
+    <div class="mm-card h-100 text-center">
+      <div class="card-body d-flex flex-column align-items-center justify-content-center p-4">
+        <div class="student-meta mb-1" style="font-size:1.4rem;">Running Balance</div>
+        <div style="font-size:4rem; font-weight:800; line-height:1.1;"
+             class="{% if student.running_balance > 0 %}balance-due{% elif student.running_balance < 0 %}balance-credit{% else %}balance-zero{% endif %}">
+          ₹{{ student.running_balance|abs_value|floatformat:2 }}
+        </div>
+        <div class="mt-1">
+          {% if student.running_balance > 0 %}
+            <span class="badge bg-danger">Student Owes This Amount</span>
+          {% elif student.running_balance < 0 %}
+            <span class="badge bg-success">PG Owes Student (Credit)</span>
+          {% else %}
+            <span class="badge bg-secondary">Fully Settled</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- =====================================================
+     BILLS HISTORY
+     ===================================================== -->
+<h3 style="font-size:1.8rem; font-weight:700; margin-bottom:1.6rem;">
+  <i class="fas fa-file-invoice-dollar me-2" style="color:#6366f1;"></i> Bills History
+</h3>
+{% if bills %}
+<div class="mm-table-wrap mb-4">
+  <div class="table-responsive">
+  <table class="table mm-table">
+    <thead>
+      <tr>
+        <th>Month / Year</th>
+        <th>Room</th>
+        <th>Mess</th>
+        <th>Leave Credit</th>
+        <th>Prev Dues</th>
+        <th>Total Payable</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for bill in bills %}
+      <tr>
+        <td><strong>{{ bill.billing_month|month_name }} {{ bill.billing_year }}</strong></td>
+        <td>₹{{ bill.room_rent_applied|floatformat:2 }}</td>
+        <td>₹{{ bill.mess_fee_applied|floatformat:2 }}</td>
+        <td class="balance-credit">
+          {% if bill.leave_credits_applied > 0 %}- ₹{{ bill.leave_credits_applied|floatformat:2 }}{% else %}—{% endif %}
+        </td>
+        <td class="{% if bill.previous_dues > 0 %}balance-due{% elif bill.previous_dues < 0 %}balance-credit{% else %}balance-zero{% endif %}">
+          ₹{{ bill.previous_dues|floatformat:2 }}
+        </td>
+        <td class="{% if bill.total_net_payable > 0 %}balance-due{% elif bill.total_net_payable < 0 %}balance-credit{% else %}balance-zero{% endif %}">
+          <strong>₹{{ bill.total_net_payable|floatformat:2 }}</strong>
+        </td>
+        <td>
+          <a href="{% url 'invoice' bill.pk %}" class="btn btn-sm btn-outline-primary" target="_blank" id="btn-invoice-{{ bill.pk }}">
+            <i class="fas fa-print me-1"></i> Invoice
+          </a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% else %}
+<div class="empty-state mb-4" style="padding:2rem;">
+  <i class="fas fa-file-invoice text-muted" style="font-size:3rem; display:block; margin-bottom:1rem;"></i>
+  No bills generated yet.
+</div>
+{% endif %}
+
+
+<!-- =====================================================
+     TRANSACTIONS HISTORY
+     ===================================================== -->
+<h3 style="font-size:1.8rem; font-weight:700; margin-bottom:1.6rem;">
+  <i class="fas fa-money-bill-wave me-2" style="color:#22c55e;"></i> Payment History
+</h3>
+{% if transactions %}
+<div class="mm-table-wrap mb-4">
+  <div class="table-responsive">
+  <table class="table mm-table">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Amount</th>
+        <th>Method</th>
+        <th>Note</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for txn in transactions %}
+      <tr>
+        <td>{{ txn.date|date:"d M Y" }}</td>
+        <td class="balance-credit"><strong>₹{{ txn.amount|floatformat:2 }}</strong></td>
+        <td>
+          <span class="badge bg-secondary bg-opacity-15 text-dark" style="font-size:1.2rem;">
+            {{ txn.get_payment_method_display }}
+          </span>
+        </td>
+        <td class="text-muted">{{ txn.reference_note|default:"—" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% else %}
+<div class="empty-state mb-4" style="padding:2rem;">
+  <i class="fas fa-receipt text-muted" style="font-size:3rem; display:block; margin-bottom:1rem;"></i>
+  No payments recorded yet.
+</div>
+{% endif %}
+
+
+<!-- =====================================================
+     LEAVE HISTORY
+     ===================================================== -->
+<h3 style="font-size:1.8rem; font-weight:700; margin-bottom:1.6rem;">
+  <i class="fas fa-plane me-2" style="color:#f59e0b;"></i> Leave History
+</h3>
+{% if leaves %}
+<div class="mm-table-wrap mb-4">
+  <div class="table-responsive">
+  <table class="table mm-table">
+    <thead>
+      <tr>
+        <th>Start Date</th>
+        <th>End Date</th>
+        <th>Days</th>
+        <th>Approval Status</th>
+        <th>Credit Status</th>
+        <th>Credit Amount</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for leave in leaves %}
+      <tr>
+        <td>{{ leave.start_date|date:"d M Y" }}</td>
+        <td>
+          {% if leave.end_date %}{{ leave.end_date|date:"d M Y" }}
+          {% else %}<span class="badge bg-warning text-dark">Ongoing</span>{% endif %}
+        </td>
+        <td>{{ leave.total_days }}</td>
+
+        <!-- Approval Status Badge -->
+        <td>
+          {% if leave.status == 'APPROVED' %}
+            <span class="badge bg-success" style="font-size:1.1rem;">✓ Approved</span>
+          {% elif leave.status == 'REJECTED' %}
+            <span class="badge bg-danger" style="font-size:1.1rem;">✗ Rejected</span>
+          {% else %}
+            <span class="badge bg-warning text-dark" style="font-size:1.1rem;">⏳ Pending</span>
+          {% endif %}
+          {% if leave.admin_note %}
+            <div class="text-muted" style="font-size:1.1rem; margin-top:.3rem;">
+              <i class="fas fa-note-sticky"></i> {{ leave.admin_note|truncatechars:40 }}
+            </div>
+          {% endif %}
+        </td>
+
+        <!-- Credit Status -->
+        <td>
+          {% if leave.is_processed_for_credit %}
+            <span class="badge bg-success bg-opacity-10 text-success" style="font-size:1.1rem;">Applied to Bill</span>
+          {% elif leave.status == 'APPROVED' and leave.end_date and leave.total_days >= settings.min_leave_days_for_credit %}
+            <span class="badge bg-primary bg-opacity-10 text-primary" style="font-size:1.1rem;">Pending Next Bill</span>
+          {% elif leave.status == 'REJECTED' %}
+            <span class="text-muted" style="font-size:1.2rem;">—</span>
+          {% elif leave.status == 'PENDING' %}
+            <span class="text-muted" style="font-size:1.2rem;">Awaiting Approval</span>
+          {% else %}
+            <span class="text-muted" style="font-size:1.2rem;">— (< {{ settings.min_leave_days_for_credit }} days)</span>
+          {% endif %}
+        </td>
+
+        <!-- Credit Amount -->
+        <td>
+          {% if leave.status == 'APPROVED' and leave.end_date and leave.total_days >= settings.min_leave_days_for_credit %}
+            <span class="balance-credit fw-bold">
+              ₹{% widthratio leave.total_days 30 settings.mess_fee_per_month %}
+            </span>
+          {% else %}—{% endif %}
+        </td>
+
+        <!-- Actions -->
+        <td>
+          {% if not leave.is_processed_for_credit %}
+            <a href="{% url 'leave_review' leave.pk %}"
+               class="btn btn-sm {% if leave.status == 'PENDING' %}btn-warning text-dark{% else %}btn-outline-secondary{% endif %}"
+               id="btn-review-leave-{{ leave.pk }}"
+               title="Review / Edit this leave record">
+              <i class="fas fa-clipboard-check me-1"></i>
+              {% if leave.status == 'PENDING' %}Review{% else %}Edit{% endif %}
+            </a>
+          {% else %}
+            <span class="text-muted" style="font-size:1.2rem;">Finalized</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% else %}
+<div class="empty-state" style="padding:2rem;">
+  <i class="fas fa-calendar-check text-muted" style="font-size:3rem; display:block; margin-bottom:1rem;"></i>
+  No leaves recorded. Student has been present all the time.
+</div>
+{% endif %}
+
+{% endblock %}
+

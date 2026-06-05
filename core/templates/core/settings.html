@@ -1,0 +1,95 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Settings{% endblock %}
+
+{% block back_nav %}
+  <a href="{% url 'dashboard' %}" class="mm-back-btn mb-2" id="btn-back-settings">
+    <i class="fas fa-arrow-left"></i> Dashboard
+  </a>
+{% endblock %}
+
+{% block breadcrumb %}
+  <nav aria-label="breadcrumb">
+    <ol class="mm-breadcrumb">
+      <li><a href="{% url 'dashboard' %}">Dashboard</a></li>
+      <li class="bc-sep">›</li>
+      <li class="bc-current">Settings</li>
+    </ol>
+  </nav>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7 col-lg-5">
+    <div class="mm-card">
+      <div class="card-header">
+        <h2 style="font-size:1.8rem;">
+          <i class="fas fa-gear me-2"></i> Global Settings
+        </h2>
+      </div>
+      <div class="card-body">
+        <p class="text-muted mb-4" style="font-size:1.4rem;">
+          These settings apply to all students. They govern billing, leave credit calculations, and discount thresholds.
+        </p>
+
+        <form method="post" id="settings-form">
+          {% csrf_token %}
+
+          <!-- Mess Fee -->
+          <div class="mb-4">
+            <label class="form-label" for="{{ form.mess_fee_per_month.id_for_label }}" style="font-size:1.5rem;">
+              <i class="fas fa-utensils me-1"></i> Global Mess Fee Per Month (₹)
+            </label>
+            {{ form.mess_fee_per_month }}
+            <div class="text-muted mt-2" style="font-size:1.3rem;">
+              <i class="fas fa-info-circle me-1"></i>
+              Daily rate: ₹<span id="daily-rate">{{ instance.mess_fee_per_month|floatformat:0 }}</span> ÷ 30 =
+              <strong id="daily-rate-val">—</strong> per day (used for leave credit calculation).
+            </div>
+          </div>
+
+          <!-- Minimum Leave Threshold -->
+          <div class="mb-4">
+            <label class="form-label" for="{{ form.min_leave_days_for_credit.id_for_label }}" style="font-size:1.5rem;">
+              <i class="fas fa-calendar-days me-1"></i> Minimum Leave Days for Discount
+            </label>
+            {{ form.min_leave_days_for_credit }}
+            <div class="text-muted mt-2" style="font-size:1.3rem;">
+              <i class="fas fa-info-circle me-1"></i>
+              A student must be on leave for <strong>at least this many consecutive days</strong>
+              before a mess-fee discount is applied to their bill. Default is 10 days.
+            </div>
+          </div>
+
+          <div class="alert alert-warning" style="font-size:1.3rem;">
+            <i class="fas fa-triangle-exclamation me-1"></i>
+            Changing these settings will affect all <strong>future bills</strong>.
+            Already-generated bills are not affected.
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="btn-save-settings">
+            <i class="fas fa-save me-1"></i> Save Settings
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+  // Live daily rate preview
+  const feeInput = document.querySelector('[name="mess_fee_per_month"]');
+  const dailyRateVal = document.getElementById('daily-rate-val');
+
+  function updateDailyRate() {
+    const fee = parseFloat(feeInput.value) || 0;
+    dailyRateVal.textContent = '₹' + (fee / 30).toFixed(2);
+  }
+
+  feeInput && feeInput.addEventListener('input', updateDailyRate);
+  updateDailyRate(); // Initial
+</script>
+{% endblock %}

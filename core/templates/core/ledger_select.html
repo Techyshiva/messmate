@@ -1,0 +1,56 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Select Ledger Month{% endblock %}
+
+{% block back_nav %}
+  <a href="{% url 'dashboard' %}" class="mm-back-btn mb-2" id="btn-back-ledger">
+    <i class="fas fa-arrow-left"></i> Dashboard
+  </a>
+{% endblock %}
+
+{% block breadcrumb %}
+  <nav aria-label="breadcrumb">
+    <ol class="mm-breadcrumb">
+      <li><a href="{% url 'dashboard' %}">Dashboard</a></li>
+      <li class="bc-sep">›</li>
+      <li class="bc-current">WhatsApp Ledger</li>
+    </ol>
+  </nav>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6 col-lg-5">
+    <div class="mm-card">
+      <div class="card-header">
+        <h2 style="font-size:1.8rem;">
+          <i class="fab fa-whatsapp me-2"></i> WhatsApp Ledger
+        </h2>
+      </div>
+      <div class="card-body">
+        <p class="text-muted mb-4" style="font-size:1.4rem;">
+          Select a month to generate a clean, screenshot-ready ledger for the parents' WhatsApp group.
+        </p>
+
+        <form method="get" id="ledger-select-form">
+          <div class="row g-3 align-items-end">
+            <div class="col-7">
+              <label class="form-label" for="{{ form.month.id_for_label }}">Month</label>
+              {{ form.month }}
+            </div>
+            <div class="col-5">
+              <label class="form-label" for="{{ form.year.id_for_label }}">Year</label>
+              {{ form.year }}
+            </div>
+            <div class="col-12">
+              <button type="submit" class="btn btn-primary w-100" id="btn-view-ledger">
+                <i class="fab fa-whatsapp me-2"></i> View Ledger
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

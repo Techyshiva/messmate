@@ -1,0 +1,197 @@
+{% extends 'core/base.html' %}
+{% load core_filters %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block back_nav %}
+  <a href="{% url 'dashboard' %}" class="mm-back-btn mb-2" id="btn-back-billing">
+    <i class="fas fa-arrow-left"></i> Dashboard
+  </a>
+{% endblock %}
+
+{% block breadcrumb %}
+  <nav aria-label="breadcrumb">
+    <ol class="mm-breadcrumb">
+      <li><a href="{% url 'dashboard' %}">Dashboard</a></li>
+      <li class="bc-sep">›</li>
+      <li class="bc-current">Generate Bills</li>
+    </ol>
+  </nav>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+
+    {% if results %}
+    <!-- ============ RESULTS AFTER BILLING ============ -->
+    <div class="mm-card mb-3">
+      <div class="card-header" style="background: linear-gradient(135deg,#22c55e,#16a34a);">
+        <h2 style="font-size:1.8rem;"><i class="fas fa-circle-check me-2"></i> Billing Complete!</h2>
+      </div>
+      <div class="card-body">
+        <div class="row g-3 mb-4">
+          <div class="col-4 text-center">
+            <div style="font-size:3.2rem; font-weight:800; color:#22c55e;">{{ results.created|length }}</div>
+            <div class="student-meta">Bills Created</div>
+          </div>
+          <div class="col-4 text-center">
+            <div style="font-size:3.2rem; font-weight:800; color:#f59e0b;">{{ results.skipped|length }}</div>
+            <div class="student-meta">Skipped (Already Billed)</div>
+          </div>
+          <div class="col-4 text-center">
+            <div style="font-size:3.2rem; font-weight:800; color:#ef4444;">{{ results.errors|length }}</div>
+            <div class="student-meta">Errors</div>
+          </div>
+        </div>
+
+        {% if results.created %}
+        <h4 style="font-size:1.6rem; font-weight:700; margin-bottom:1rem;">Bills Created</h4>
+        <div class="mm-table-wrap mb-3">
+          <div class="table-responsive">
+          <table class="table mm-table">
+            <thead><tr><th>Student</th><th>Room</th><th>Total Payable</th></tr></thead>
+            <tbody>
+              {% for bill in results.created %}
+              <tr>
+                <td><a href="{% url 'student_detail' bill.student.pk %}">{{ bill.student.name }}</a></td>
+                <td>{{ bill.student.room_number }}</td>
+                <td class="{% if bill.total_net_payable > 0 %}balance-due{% else %}balance-credit{% endif %}">
+                  ₹{{ bill.total_net_payable|floatformat:2 }}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          </div>
+        </div>
+        {% endif %}
+
+        {% if results.errors %}
+        <h4 style="font-size:1.6rem; font-weight:700; margin-bottom:1rem; color:#ef4444;">Errors</h4>
+        {% for err in results.errors %}
+          <div class="alert alert-danger" style="font-size:1.3rem;">
+            <strong>{{ err.student.name }}:</strong> {{ err.error }}
+          </div>
+        {% endfor %}
+        {% endif %}
+
+        <a href="{% url 'dashboard' %}" class="btn btn-primary mt-2" id="btn-back-dashboard">
+          <i class="fas fa-gauge-high me-1"></i> Back to Dashboard
+        </a>
+      </div>
+    </div>
+
+    {% elif to_bill is not none %}
+    <!-- ============ PREVIEW / CONFIRM ============ -->
+    <div class="mm-card">
+      <div class="card-header">
+        <h2 style="font-size:1.8rem;">
+          <i class="fas fa-eye me-2"></i> Preview — Bills for {{ month_label }}
+        </h2>
+      </div>
+      <div class="card-body">
+        <div class="alert alert-warning" style="font-size:1.4rem;">
+          <i class="fas fa-triangle-exclamation me-1"></i>
+          This will generate bills for <strong>{{ to_bill|length }} student(s)</strong>.
+          {% if already_billed_count > 0 %}
+            <br><small>{{ already_billed_count }} student(s) already billed for this month — they will be skipped.</small>
+          {% endif %}
+        </div>
+
+        {% if to_bill %}
+        <div class="mm-table-wrap mb-4">
+          <div class="table-responsive">
+          <table class="table mm-table">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Room</th>
+                <th>Subscription</th>
+                <th>Rent</th>
+                <th>Mess Fee</th>
+                <th>Prev Balance</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in to_bill %}
+              <tr>
+                <td>{{ s.name }}</td>
+                <td>{{ s.room_number }}</td>
+                <td>{{ s.get_subscription_type_display }}</td>
+                <td>
+                  {% if s.subscription_type == 'MESS' %}—
+                  {% else %}₹{{ s.base_room_rent|floatformat:0 }}{% endif %}
+                </td>
+                <td>
+                  {% if s.subscription_type == 'ROOM' %}—
+                  {% else %}₹{{ settings.mess_fee_per_month|floatformat:0 }}{% endif %}
+                </td>
+                <td class="{% if s.running_balance > 0 %}balance-due{% elif s.running_balance < 0 %}balance-credit{% else %}balance-zero{% endif %}">
+                  ₹{{ s.running_balance|floatformat:2 }}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          </div>
+        </div>
+
+        <form method="post" id="billing-confirm-form">
+          {% csrf_token %}
+          {{ form.month }}
+          {{ form.year }}
+          <button type="submit" name="confirm" value="1" class="btn btn-danger btn-lg" id="btn-confirm-billing">
+            <i class="fas fa-file-invoice-dollar me-1"></i> Confirm & Generate Bills
+          </button>
+          <a href="{% url 'generate_bills' %}" class="btn btn-outline-secondary btn-lg ms-2" id="btn-back-billing">Back</a>
+        </form>
+        {% else %}
+          <div class="empty-state">
+            <i class="fas fa-circle-check" style="font-size:3rem; color:#22c55e; display:block; margin-bottom:1rem;"></i>
+            All active students already have bills for {{ month_label }}.
+          </div>
+          <a href="{% url 'generate_bills' %}" class="btn btn-outline-primary" id="btn-select-different">Select Different Month</a>
+        {% endif %}
+      </div>
+    </div>
+
+    {% else %}
+    <!-- ============ SELECT MONTH FORM ============ -->
+    <div class="mm-card">
+      <div class="card-header">
+        <h2 style="font-size:1.8rem;">
+          <i class="fas fa-file-invoice-dollar me-2"></i> Generate Monthly Bills
+        </h2>
+      </div>
+      <div class="card-body">
+        <p class="text-muted mb-4" style="font-size:1.4rem;">
+          Select the month and year to generate bills for all active students.
+          Bills include room rent, mess fee, any pending leave credits, and previous balance.
+        </p>
+
+        <form method="post" id="billing-month-form">
+          {% csrf_token %}
+          <div class="row g-3 align-items-end">
+            <div class="col-md-5">
+              <label class="form-label" for="{{ form.month.id_for_label }}">Month</label>
+              {{ form.month }}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="{{ form.year.id_for_label }}">Year</label>
+              {{ form.year }}
+            </div>
+            <div class="col-md-3">
+              <button type="submit" class="btn btn-primary w-100" id="btn-preview-billing">
+                <i class="fas fa-eye me-1"></i> Preview
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}

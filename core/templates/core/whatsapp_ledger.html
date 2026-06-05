@@ -1,0 +1,226 @@
+{% load static core_filters %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hostel Dues: {{ month_label }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'core/css/style.css' %}">
+  <style>
+    /* WhatsApp Ledger — Standalone, no chrome */
+    html { font-size: 62.5%; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #fff;
+      padding: 0;
+      margin: 0;
+    }
+
+    .wa-page {
+      padding: 2.4rem;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .wa-header {
+      text-align: center;
+      margin-bottom: 2rem;
+      border-bottom: 3px solid #0f172a;
+      padding-bottom: 1.6rem;
+    }
+
+    .wa-header h1 {
+      font-size: 2.4rem;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0 0 0.4rem;
+    }
+
+    .wa-header .wa-generated {
+      font-size: 1.2rem;
+      color: #64748b;
+    }
+
+    .wa-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 1.4rem;
+    }
+
+    .wa-table th {
+      background: #0f172a;
+      color: #fff;
+      padding: 1.1rem 1.4rem;
+      text-align: left;
+      font-weight: 700;
+      font-size: 1.2rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border: 1px solid #0f172a;
+    }
+
+    .wa-table td {
+      padding: 1rem 1.4rem;
+      border: 1px solid #334155;
+      vertical-align: middle;
+    }
+
+    .wa-table tbody tr:nth-child(even) {
+      background: #f1f5f9;
+    }
+
+    .wa-table tbody tr:last-child td {
+      font-weight: 700;
+    }
+
+    .col-due    { color: #dc2626; font-weight: 700; }
+    .col-credit { color: #16a34a; font-weight: 700; }
+    .col-zero   { color: #64748b; }
+
+    .wa-footer {
+      margin-top: 1.6rem;
+      text-align: center;
+      font-size: 1.2rem;
+      color: #94a3b8;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 1.2rem;
+    }
+
+    /* No-print controls (visible in browser only) */
+    .wa-controls {
+      text-align: center;
+      padding: 2rem;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .wa-controls a {
+      display: inline-block;
+      margin: 0 0.5rem;
+      padding: 0.8rem 2rem;
+      background: #6366f1;
+      color: white;
+      border-radius: 0.8rem;
+      text-decoration: none;
+      font-size: 1.4rem;
+      font-weight: 600;
+    }
+
+    .wa-controls a.back-link {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    /* =====================
+       PRINT STYLES
+       ===================== */
+    @media print {
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+
+      html { font-size: 62.5%; }
+
+      .wa-controls { display: none !important; }
+
+      .wa-page { padding: 0; max-width: 100%; }
+
+      body { margin: 0; }
+
+      .wa-table th {
+        background: #0f172a !important;
+        color: #fff !important;
+      }
+
+      .wa-table tbody tr:nth-child(even) {
+        background: #f1f5f9 !important;
+      }
+
+      @page {
+        size: A4 landscape;
+        margin: 1.5cm;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Browser-only controls (hidden on print) -->
+  <div class="wa-controls">
+    <a href="{% url 'ledger_select' %}" class="back-link">← Back</a>
+    <a href="javascript:window.print()">🖨️ Print / Save PDF</a>
+    <a href="{% url 'dashboard' %}" class="back-link">🏠 Dashboard</a>
+  </div>
+
+  <div class="wa-page">
+    <!-- Header -->
+    <div class="wa-header">
+      <h1>🏠 Hostel Dues — {{ month_label }}</h1>
+      <div class="wa-generated">
+        Generated on {% now "d M Y, H:i" %} &bull; MessMate Hostel Manager
+      </div>
+    </div>
+
+    {% if bills %}
+    <!-- Ledger Table -->
+    <table class="wa-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Name</th>
+          <th>Room</th>
+          <th>Base Rent</th>
+          <th>Mess Fee</th>
+          <th>Leave Credit</th>
+          <th>Prev Dues</th>
+          <th>Total Payable</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for bill in bills %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td><strong>{{ bill.student.name }}</strong></td>
+          <td>{{ bill.student.room_number }}</td>
+          <td>₹{{ bill.room_rent_applied|floatformat:0 }}</td>
+          <td>₹{{ bill.mess_fee_applied|floatformat:0 }}</td>
+          <td>
+            {% if bill.leave_credits_applied > 0 %}
+              <span class="col-credit">- ₹{{ bill.leave_credits_applied|floatformat:0 }}</span>
+            {% else %}—{% endif %}
+          </td>
+          <td class="{% if bill.previous_dues > 0 %}col-due{% elif bill.previous_dues < 0 %}col-credit{% else %}col-zero{% endif %}">
+            ₹{{ bill.previous_dues|floatformat:0 }}
+          </td>
+          <td class="{% if bill.total_net_payable > 0 %}col-due{% elif bill.total_net_payable < 0 %}col-credit{% else %}col-zero{% endif %}">
+            <strong>₹{{ bill.total_net_payable|floatformat:0 }}</strong>
+          </td>
+          <td>
+            {% if bill.total_net_payable > 0 %}DUE
+            {% elif bill.total_net_payable < 0 %}CREDIT
+            {% else %}CLEAR{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+
+
+      </tbody>
+    </table>
+
+    <div class="wa-footer">
+      Total Students: {{ bills|length }} &bull;
+      MessMate — Hostel &amp; Mess Management System
+    </div>
+
+    {% else %}
+    <div style="text-align:center; padding:4rem; color:#64748b; font-size:1.6rem;">
+      <div style="font-size:4rem; margin-bottom:1rem;">📋</div>
+      No bills found for {{ month_label }}.<br>
+      <small>Generate bills first from the dashboard.</small>
+    </div>
+    {% endif %}
+  </div>
+
+</body>
+</html>

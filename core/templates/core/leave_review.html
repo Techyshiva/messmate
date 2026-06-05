@@ -1,0 +1,173 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Review Leave — {{ student.name }}{% endblock %}
+
+{% block back_nav %}
+  <a href="{% url 'student_detail' student.pk %}" class="mm-back-btn mb-2" id="btn-back-review">
+    <i class="fas fa-arrow-left"></i> {{ student.name }}
+  </a>
+{% endblock %}
+
+{% block breadcrumb %}
+  <nav aria-label="breadcrumb">
+    <ol class="mm-breadcrumb">
+      <li><a href="{% url 'dashboard' %}">Dashboard</a></li>
+      <li class="bc-sep">›</li>
+      <li><a href="{% url 'student_detail' student.pk %}">{{ student.name }}</a></li>
+      <li class="bc-sep">›</li>
+      <li class="bc-current">Review Leave</li>
+    </ol>
+  </nav>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+
+    <!-- Current Leave Summary -->
+    <div class="mm-card mb-3">
+      <div class="card-header">
+        <h2 style="font-size:1.8rem;"><i class="fas fa-clipboard-check me-2"></i>Leave Audit — {{ student.name }}</h2>
+      </div>
+      <div class="card-body">
+        <!-- Status banner -->
+        <div class="d-flex align-items-center gap-3 mb-3 p-3"
+             style="border-radius:.8rem; background:
+               {% if leave.status == 'APPROVED' %}rgba(34,197,94,.08)
+               {% elif leave.status == 'REJECTED' %}rgba(239,68,68,.08)
+               {% else %}rgba(245,158,11,.08){% endif %};">
+          {% if leave.status == 'APPROVED' %}
+            <i class="fas fa-circle-check fa-2x text-success"></i>
+          {% elif leave.status == 'REJECTED' %}
+            <i class="fas fa-circle-xmark fa-2x text-danger"></i>
+          {% else %}
+            <i class="fas fa-clock fa-2x text-warning"></i>
+          {% endif %}
+          <div>
+            <div style="font-size:1.5rem; font-weight:700;">
+              Current Status: {{ leave.get_status_display }}
+            </div>
+            <div class="text-muted" style="font-size:1.3rem;">
+              Logged: {{ leave.start_date|date:"d M Y" }} →
+              {% if leave.end_date %}{{ leave.end_date|date:"d M Y" }} ({{ leave.total_days }} days)
+              {% else %}<em>Ongoing — student not yet returned</em>{% endif %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Threshold info -->
+        {% if not leave.is_processed_for_credit %}
+        <div class="alert alert-info" style="font-size:1.3rem; border-radius:.8rem;">
+          <i class="fas fa-info-circle me-1"></i>
+          <strong>Credit threshold:</strong> {{ settings.min_leave_days_for_credit }} days minimum.
+          {% if leave.end_date and leave.total_days >= settings.min_leave_days_for_credit %}
+            This leave <strong>qualifies</strong> for a mess-fee credit of
+            ₹{% widthratio leave.total_days 30 settings.mess_fee_per_month %} — only after Approval.
+          {% else %}
+            This leave does <strong>not</strong> yet meet the threshold
+            ({{ leave.total_days }} / {{ settings.min_leave_days_for_credit }} days).
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="alert alert-success" style="font-size:1.3rem; border-radius:.8rem;">
+          <i class="fas fa-lock me-1"></i>
+          This leave has already been applied to a bill and is <strong>finalized</strong>.
+          Editing is disabled.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Review Form -->
+    {% if not leave.is_processed_for_credit %}
+    <div class="mm-card">
+      <div class="card-header">
+        <h3 style="font-size:1.6rem;">Edit & Set Decision</h3>
+      </div>
+      <div class="card-body">
+        <form method="post" novalidate>
+          {% csrf_token %}
+
+          <!-- Non-field errors -->
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger" style="font-size:1.3rem;">{{ form.non_field_errors }}</div>
+          {% endif %}
+
+          <!-- Dates side by side -->
+          <div class="row g-3 mb-3">
+            <div class="col-6">
+              <label for="{{ form.start_date.id_for_label }}" class="form-label">
+                Leave Start Date <span class="text-danger">*</span>
+              </label>
+              {{ form.start_date }}
+              {% if form.start_date.errors %}
+                <div class="text-danger" style="font-size:1.2rem;">{{ form.start_date.errors }}</div>
+              {% endif %}
+            </div>
+            <div class="col-6">
+              <label for="{{ form.end_date.id_for_label }}" class="form-label">
+                Return Date
+              </label>
+              {{ form.end_date }}
+              <div class="form-text" style="font-size:1.1rem;">Leave blank if student is still away.</div>
+              {% if form.end_date.errors %}
+                <div class="text-danger" style="font-size:1.2rem;">{{ form.end_date.errors }}</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Approval Status -->
+          <div class="mb-3">
+            <label for="{{ form.status.id_for_label }}" class="form-label">
+              Approval Decision <span class="text-danger">*</span>
+            </label>
+            {{ form.status }}
+            <div class="form-text" style="font-size:1.1rem;">
+              Only <strong>Approved</strong> leaves with verified dates will count toward billing discounts.
+              <strong>Rejected</strong> leaves are kept for audit but never billed.
+            </div>
+          </div>
+
+          <!-- Admin Note -->
+          <div class="mb-4">
+            <label for="{{ form.admin_note.id_for_label }}" class="form-label">Admin Note</label>
+            {{ form.admin_note }}
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="d-flex gap-2 flex-wrap">
+            <button type="submit" name="status_action" value="APPROVED"
+                    class="btn btn-success flex-fill" id="btn-approve-leave"
+                    onclick="document.getElementById('{{ form.status.id_for_label }}').value='APPROVED'">
+              <i class="fas fa-circle-check me-1"></i> Approve Leave
+            </button>
+            <button type="submit" name="status_action" value="REJECTED"
+                    class="btn btn-danger flex-fill" id="btn-reject-leave"
+                    onclick="document.getElementById('{{ form.status.id_for_label }}').value='REJECTED'">
+              <i class="fas fa-circle-xmark me-1"></i> Reject Leave
+            </button>
+            <button type="submit" class="btn btn-outline-secondary" id="btn-save-leave">
+              <i class="fas fa-save me-1"></i> Save Only
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Quick-approve / quick-reject buttons set the status select, then submit the form
+  document.querySelectorAll('[name="status_action"]').forEach(btn => {
+    btn.addEventListener('click', function (e) {
+      const statusSelect = document.getElementById('{{ form.status.id_for_label }}');
+      if (statusSelect) statusSelect.value = this.value;
+      // Let the form submit naturally
+    });
+  });
+</script>
+{% endblock %}

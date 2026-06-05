@@ -1,0 +1,125 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Leave Review Queue{% endblock %}
+
+{% block back_nav %}
+  <a href="{% url 'dashboard' %}" class="mm-back-btn mb-2" id="btn-back-pending">
+    <i class="fas fa-arrow-left"></i> Dashboard
+  </a>
+{% endblock %}
+
+{% block breadcrumb %}
+  <nav aria-label="breadcrumb">
+    <ol class="mm-breadcrumb">
+      <li><a href="{% url 'dashboard' %}">Dashboard</a></li>
+      <li class="bc-sep">›</li>
+      <li class="bc-current">Leave Review Queue</li>
+    </ol>
+  </nav>
+{% endblock %}
+
+{% block content %}
+
+<!-- Queue Summary -->
+<div class="mm-metric-card mb-4" style="border-left: 4px solid #f59e0b;">
+  <div class="d-flex align-items-center gap-3">
+    <div class="metric-icon" style="background:rgba(245,158,11,.12); color:#d97706;">
+      <i class="fas fa-clipboard-list" style="font-size:2.4rem;"></i>
+    </div>
+    <div>
+      <div class="metric-value">{{ pending_count }}</div>
+      <div class="metric-label">
+        Leave{% if pending_count != 1 %}s{% endif %} awaiting review
+        <span class="text-muted ms-2" style="font-size:1.2rem;">
+          — Only leaves ≥ {{ settings.min_leave_days_for_credit }} days need approval
+        </span>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if pending_leaves %}
+
+<div class="mm-table-wrap">
+  <div class="table-responsive">
+  <table class="table mm-table" id="table-pending-leaves">
+    <thead>
+      <tr>
+        <th>Student</th>
+        <th>Room</th>
+        <th>Left On</th>
+        <th>Returned On</th>
+        <th>Days</th>
+        <th>Est. Credit</th>
+        <th style="min-width:12rem;">Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for leave in pending_leaves %}
+      <tr id="leave-row-{{ leave.pk }}">
+        <!-- Student -->
+        <td>
+          <a href="{% url 'student_detail' leave.student.pk %}" class="fw-bold text-decoration-none">
+            {{ leave.student.name }}
+          </a>
+        </td>
+
+        <!-- Room -->
+        <td>{{ leave.student.room_number }}</td>
+
+        <!-- Left On -->
+        <td>{{ leave.start_date|date:"d M Y" }}</td>
+
+        <!-- Returned On -->
+        <td>{{ leave.end_date|date:"d M Y" }}</td>
+
+        <!-- Days -->
+        <td>
+          <strong
+            class="{% if leave.total_days >= settings.min_leave_days_for_credit %}text-success{% else %}text-muted{% endif %}">
+            {{ leave.total_days }}
+          </strong>
+        </td>
+
+        <!-- Estimated credit if approved -->
+        <td>
+          {% if leave.total_days >= settings.min_leave_days_for_credit %}
+            <span class="balance-credit fw-bold">
+              ₹{% widthratio leave.total_days 30 settings.mess_fee_per_month %}
+            </span>
+          {% else %}
+            <span class="text-muted">—</span>
+          {% endif %}
+        </td>
+
+        <!-- Action -->
+        <td>
+          <a href="{% url 'leave_review' leave.pk %}"
+             class="btn btn-sm btn-warning text-dark"
+             id="btn-review-{{ leave.pk }}">
+            <i class="fas fa-clipboard-check me-1"></i> Review
+          </a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+{% else %}
+<!-- Empty state -->
+<div class="empty-state" style="padding:5rem 2rem;">
+  <div class="empty-icon">✅</div>
+  <h3 style="font-size:2rem; font-weight:700; margin-bottom:0.8rem;">All Clear!</h3>
+  <p style="font-size:1.5rem; color:var(--mm-text-muted);">
+    No leaves are pending review right now.<br>
+    <small>Leaves shorter than {{ settings.min_leave_days_for_credit }} days are auto-resolved.</small>
+  </p>
+  <a href="{% url 'dashboard' %}" class="btn btn-primary mt-3" id="btn-go-dashboard">
+    <i class="fas fa-gauge-high me-1"></i> Back to Dashboard
+  </a>
+</div>
+{% endif %}
+
+{% endblock %}

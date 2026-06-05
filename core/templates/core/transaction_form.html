@@ -1,0 +1,89 @@
+{% extends 'core/base.html' %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block back_nav %}
+  <a href="{% url 'student_detail' student.pk %}" class="mm-back-btn mb-2" id="btn-back-payment">
+    <i class="fas fa-arrow-left"></i> {{ student.name }}
+  </a>
+{% endblock %}
+
+{% block breadcrumb %}
+  <nav aria-label="breadcrumb">
+    <ol class="mm-breadcrumb">
+      <li><a href="{% url 'dashboard' %}">Dashboard</a></li>
+      <li class="bc-sep">›</li>
+      <li><a href="{% url 'student_detail' student.pk %}">{{ student.name }}</a></li>
+      <li class="bc-sep">›</li>
+      <li class="bc-current">Record Payment</li>
+    </ol>
+  </nav>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7 col-lg-5">
+    <div class="mm-card">
+      <div class="card-header">
+        <h2 style="font-size:1.8rem;">
+          <i class="fas fa-indian-rupee-sign me-2"></i>{{ page_title }}
+        </h2>
+      </div>
+      <div class="card-body">
+        <!-- Student Balance -->
+        <div class="d-flex align-items-center justify-content-between mb-3 p-3"
+             style="background:#f8fafc; border-radius:.8rem; border:1px solid var(--mm-border);">
+          <div>
+            <div style="font-size:1.6rem; font-weight:700;">{{ student.name }}</div>
+            <div class="text-muted" style="font-size:1.3rem;">Room {{ student.room_number }}</div>
+          </div>
+          <div class="text-end">
+            <div class="student-meta">Outstanding</div>
+            <div style="font-size:2rem; font-weight:700;"
+                 class="{% if student.running_balance > 0 %}balance-due{% elif student.running_balance < 0 %}balance-credit{% else %}balance-zero{% endif %}">
+              ₹{{ student.running_balance }}
+            </div>
+          </div>
+        </div>
+
+        <form method="post" id="payment-form">
+          {% csrf_token %}
+
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.amount.id_for_label }}">Amount Paid (₹) *</label>
+            {{ form.amount }}
+            {% if form.amount.errors %}
+              <div class="text-danger mt-1" style="font-size:1.2rem;">{{ form.amount.errors }}</div>
+            {% endif %}
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.date.id_for_label }}">Payment Date *</label>
+            {{ form.date }}
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.payment_method.id_for_label }}">Payment Method *</label>
+            {{ form.payment_method }}
+          </div>
+
+          <div class="mb-4">
+            <label class="form-label" for="{{ form.reference_note.id_for_label }}">Reference / Note</label>
+            {{ form.reference_note }}
+            <div class="text-muted mt-1" style="font-size:1.2rem;">
+              Optional: UPI transaction ID, cheque number, or any memo.
+            </div>
+          </div>
+
+          <div class="d-flex gap-2 flex-wrap">
+            <button type="submit" class="btn btn-success" id="btn-record">
+              <i class="fas fa-check me-1"></i> Record Payment
+            </button>
+            <a href="{% url 'student_detail' student.pk %}" class="btn btn-outline-secondary" id="btn-cancel-payment">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
